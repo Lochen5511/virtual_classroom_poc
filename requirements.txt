@@ -1,0 +1,2 @@
+# 本PoC只使用Python標準函式庫，沒有第三方套件。
+# Render以本檔存在判定為Python服務。

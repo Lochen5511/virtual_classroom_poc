@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: virtual-classroom-poc
+    runtime: python
+    # 免費方案沒有持久磁碟；若改回free，請移除disks並接受重新部署後SQLite重置。
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.14
+      - key: POC_HOST
+        value: 0.0.0.0
+      - key: POC_PUBLIC_SCHEME
+        value: https
+      - key: POC_DB
+        value: /var/data/classroom.sqlite3
+      - key: AIKEY
+        sync: false
+      - key: POC_ACCOUNTS_JSON
+        sync: false
+    disks:
+      - name: classroom-data
+        mountPath: /var/data
+        sizeGB: 1

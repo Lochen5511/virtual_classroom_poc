@@ -1,0 +1,14 @@
+# 秘密與本機資料不進版本控制
+.env
+accounts.local.txt
+data/
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+
+# Python
+__pycache__/
+*.pyc
+
+# 打包暫存
+virtual_classroom_poc_demo.zip
