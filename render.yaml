@@ -18,7 +18,3 @@ services:
         value: /var/data/classroom.sqlite3
       - key: AIKEY
         sync: false
-    disks:
-      - name: classroom-data
-        mountPath: /var/data
-        sizeGB: 1
