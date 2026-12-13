@@ -248,16 +248,20 @@ class DemoModeHTTP(_AppCase):
 
 
 class RenderAccountGuard(unittest.TestCase):
+    def render_env(self, temp, db):
+        env = dict(os.environ)
+        for name in ("POC_ACCOUNTS", "POC_DB", "RENDER", "AIKEY", "POC_AI",
+                     "POC_MAIL", "POC_MAIL_PASS"):
+            env.pop(name, None)
+        env.update(POC_DB=str(db), POC_ACCOUNTS=str(Path(temp) / "missing-accounts.txt"),
+                   POC_ENV_FILE=str(Path(temp) / "no.env"), PYTHONIOENCODING="utf-8",
+                   RENDER_EXTERNAL_HOSTNAME="poc.onrender.com")
+        return env
+
     def test_render_without_accounts_fails_without_printing_passwords(self):
         with tempfile.TemporaryDirectory() as temp:
             db = Path(temp) / "render.sqlite3"
-            env = dict(os.environ)
-            for name in ("POC_ACCOUNTS", "POC_DB", "RENDER", "AIKEY", "POC_AI",
-                         "POC_MAIL", "POC_MAIL_PASS"):
-                env.pop(name, None)
-            env.update(POC_DB=str(db), POC_ACCOUNTS=str(Path(temp) / "missing-accounts.txt"),
-                       POC_ENV_FILE=str(Path(temp) / "no.env"), PYTHONIOENCODING="utf-8",
-                       RENDER_EXTERNAL_HOSTNAME="poc.onrender.com")
+            env = self.render_env(temp, db)
             result = subprocess.run([sys.executable, "-c", "from server import setup; setup()"],
                                     capture_output=True, text=True, encoding="utf-8",
                                     env=env, timeout=30)
@@ -265,6 +269,32 @@ class RenderAccountGuard(unittest.TestCase):
             self.assertIn("accounts.local.txt", result.stderr)
             self.assertNotIn("本機示範登入", result.stdout)
             self.assertFalse(db.exists())
+
+    def test_render_admin_commands_provision_without_accounts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Path(temp) / "render.sqlite3"
+            env = self.render_env(temp, db)
+            created = subprocess.run([sys.executable, "server.py", "add-user", "teacher", "instructor", "demo"],
+                                     capture_output=True, text=True, encoding="utf-8", env=env, timeout=30)
+            self.assertEqual(0, created.returncode, created.stderr)
+            self.assertIn("teacher", created.stdout)
+            listed = subprocess.run([sys.executable, "server.py", "list-users"],
+                                    capture_output=True, text=True, encoding="utf-8", env=env, timeout=30)
+            self.assertEqual(0, listed.returncode, listed.stderr)
+            names = [line.split("\t")[0] for line in listed.stdout.splitlines() if line.strip()]
+            self.assertEqual(["teacher"], names)
+
+    def test_render_existing_db_user_allows_startup(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Path(temp) / "render.sqlite3"
+            env = self.render_env(temp, db)
+            created = subprocess.run([sys.executable, "server.py", "add-user", "teacher", "instructor", "demo"],
+                                     capture_output=True, text=True, encoding="utf-8", env=env, timeout=30)
+            self.assertEqual(0, created.returncode, created.stderr)
+            started = subprocess.run([sys.executable, "-c", "from server import setup; setup()"],
+                                     capture_output=True, text=True, encoding="utf-8", env=env, timeout=30)
+            self.assertEqual(0, started.returncode, started.stderr)
+            self.assertNotIn("本機示範登入", started.stdout)
 
 
 if __name__ == "__main__":

@@ -74,11 +74,26 @@ def account_rows():
     return rows if rows else None
 
 
+def existing_users():
+    """資料庫已有任一邀請帳號時回傳True；資料庫不存在或查詢失敗時回傳False。"""
+    if not DB.is_file():
+        return False
+    try:
+        with sqlite3.connect(DB, timeout=5) as db:
+            return db.execute("SELECT 1 FROM users LIMIT 1").fetchone() is not None
+    except sqlite3.Error:
+        return False
+
+
 def setup():
     rows = account_rows()
-    if RENDER and not rows:
-        sys.exit("Render部署未取得邀請帳號：請確認 accounts.local.txt 存在並有效。"
-                 "未設定時不會產生或印出隨機示範密碼。")
+    command = sys.argv[1] if len(sys.argv) > 1 else ""
+    admin = command in ("add-user", "reset-password", "list-users")
+    if RENDER and not rows and not admin and not existing_users():
+        message = ("Render部署未取得邀請帳號：請確認 accounts.local.txt 存在並有效，"
+                   "或以add-user建立帳號。未設定時不會產生或印出隨機示範密碼。")
+        print(message, file=sys.stderr, flush=True)
+        sys.exit(1)
     DB.parent.mkdir(parents=True, exist_ok=True)
     with transaction() as db:
         db.executescript("""
@@ -92,7 +107,7 @@ def setup():
                                                provider TEXT, model TEXT, status TEXT, ms INTEGER,
                                                tin INTEGER, tout INTEGER, detail TEXT);
         """)
-        if rows is None:
+        if rows is None and not RENDER:
             for name, role, cohort in [("trainee", "trainee", "demo"), ("trainee2", "trainee", "demo"),
                                        ("instructor", "instructor", "demo"), ("outside", "instructor", "other")]:
                 if db.execute("SELECT 1 FROM users WHERE name=?", (name,)).fetchone():
@@ -101,7 +116,7 @@ def setup():
                 db.execute("INSERT INTO users VALUES(?,?,?,?,?)", (name, role, cohort, salt, password_hash(password, salt)))
                 print(f"本機示範登入  {name}  {password}", flush=True)
             return
-        for name, role, cohort, password in rows:
+        for name, role, cohort, password in rows or ():
             current = db.execute("SELECT role,cohort,salt,hash FROM users WHERE name=?", (name,)).fetchone()
             if (current and current["role"] == role and current["cohort"] == cohort
                     and hmac.compare_digest(current["hash"], password_hash(password, current["salt"]))):

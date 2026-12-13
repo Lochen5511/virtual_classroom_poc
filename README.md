@@ -65,13 +65,13 @@ alice trainee demo 你的密碼
 2. 在Render.com選擇New → Blueprint，連接該儲存庫；Render會讀取`render.yaml`。
 3. 在環境變數設定一個秘密值：
    - `AIKEY`：模型金鑰。留空則部署後為合成示範模式。
-4. 部署完成後開啟Render提供的`https://<服務名稱>.onrender.com`，確認畫面顯示正確模式，再用上述帳號登入。
+4. 首次部署後在Render Shell執行`python server.py add-user <名稱> instructor <班群>`建立邀請帳號（可用`list-users`查看、`reset-password`重設）；帳號保存在持久磁碟的SQLite。之後開啟Render提供的`https://<服務名稱>.onrender.com`，確認畫面顯示正確模式並登入。
 5. 之後在Render修改環境變數會重新部署；已提交紀錄應留在持久磁碟。
 
 注意：
 
 - 免費方案沒有持久磁碟，重新部署或重新啟動可能重置SQLite；`render.yaml`預設使用付費`starter`方案。
-- 本機或用隧道時的`accounts.local.txt`不會出現在Render；無帳號來源時，服務會直接啟動失敗，不會產生或顯示隨機示範密碼。
+- 本機或用隧道時的`accounts.local.txt`不會出現在Render；首次部署須以Render Shell的`add-user`建立帳號。資料庫已有帳號時重啟可直接啟動；無帳號且無既有帳號時啟動失敗，不會產生或顯示隨機示範密碼。
 - 目前只在模擬Render環境驗證健康檢查、模式端點、環境變數帳號登入與SQLite建立，尚未從這個環境實際建立Render服務。實際部署後仍須驗證重啟後紀錄保留、備份還原、HTTPS與對外負載。
 
 ## 本機手動啟動
