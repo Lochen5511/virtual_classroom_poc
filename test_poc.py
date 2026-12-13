@@ -28,7 +28,8 @@ class DemoHTTP(unittest.TestCase):
         cls.server = subprocess.Popen([sys.executable, "-c", runner], stdout=subprocess.PIPE,
                                       text=True, encoding="utf-8",
                                       env=dict(os.environ, POC_DB=str(cls.db), PYTHONIOENCODING="utf-8",
-                                               POC_AI="off", POC_ENV_FILE=str(Path(cls.temp.name) / "no.env"),
+                                               POC_AI="off", POC_MAIL="off",
+                                               POC_ENV_FILE=str(Path(cls.temp.name) / "no.env"),
                                                POC_ACCOUNTS=str(Path(cls.temp.name) / "no-accounts.txt")))
         def cleanup_temp():
             for _ in range(10):

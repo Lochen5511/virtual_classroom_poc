@@ -82,8 +82,12 @@ class _AppCase(unittest.TestCase):
                    POC_ENV_FILE=str(Path(cls.temp.name) / "no.env"),
                    POC_ACCOUNTS=str(Path(cls.temp.name) / "no-accounts.txt"),
                    **env_overrides)
-        for name in ("AIKEY", "AI_PROVIDER", "AI_MODEL", "AI_BASE_URL", "POC_AI"):
+        for name in ("AIKEY", "AI_PROVIDER", "AI_MODEL", "AI_BASE_URL", "POC_AI",
+                     "POC_MAIL", "POC_MAIL_PASS", "POC_MAIL_TO", "POC_MAIL_FROM",
+                     "POC_MAIL_USER", "POC_MAIL_SMTP", "POC_MAIL_PORT", "POC_MAIL_SECURITY",
+                     "POC_MAIL_TIMEOUT", "POC_MAIL_AUTH"):
             env.pop(name, None)
+        env["POC_MAIL"] = "off"
         env.update(env_overrides)
         cls.server = subprocess.Popen([sys.executable, "-c", runner], stdout=subprocess.PIPE,
                                       text=True, encoding="utf-8", env=env)
@@ -248,7 +252,8 @@ class RenderAccountGuard(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             db = Path(temp) / "render.sqlite3"
             env = dict(os.environ)
-            for name in ("POC_ACCOUNTS_JSON", "POC_ACCOUNTS", "POC_DB", "RENDER", "AIKEY", "POC_AI"):
+            for name in ("POC_ACCOUNTS_JSON", "POC_ACCOUNTS", "POC_DB", "RENDER", "AIKEY", "POC_AI",
+                         "POC_MAIL", "POC_MAIL_PASS"):
                 env.pop(name, None)
             env.update(POC_DB=str(db), POC_ACCOUNTS=str(Path(temp) / "missing-accounts.txt"),
                        POC_ENV_FILE=str(Path(temp) / "no.env"), PYTHONIOENCODING="utf-8",

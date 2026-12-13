@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import ai
+import mailer
 
 from engine import DOMAINS, EVENTS, SCENARIO, advance, feedback, phase
 
@@ -171,6 +172,14 @@ def command_payload(attempt, body):
     return dict(kind="SPEAK", audience=audience, target=target, text=original)
 
 
+def replay_view(attempt, previous):
+    """重送回覆與首次回覆一致；郵件結果只從已保存的指令紀錄取出，不再寄送。"""
+    data = view(attempt)
+    if previous.get("mail"):
+        data["mail"] = previous["mail"]
+    return data
+
+
 def submit_attempt_action(user, attempt_id, action, body):
     """Run model calls outside the database transaction, then commit atomically."""
     command_id = body.get("commandId")
@@ -182,7 +191,7 @@ def submit_attempt_action(user, attempt_id, action, body):
         if command_id in a["commands"]:
             previous = a["commands"][command_id]
             require(previous["signature"] == signature, 409, "同一指令識別碼的內容不同")
-            return 200, view(a)
+            return 200, replay_view(a, previous)
         require(body.get("version") == a["version"], 409, "畫面版本已更新，請重新載入")
         if action == "commands":
             require(a["status"] == "RUNNING", 409, "演練目前未進行")
@@ -212,7 +221,7 @@ def submit_attempt_action(user, attempt_id, action, body):
         if command_id in a["commands"]:
             previous = a["commands"][command_id]
             require(previous["signature"] == signature, 409, "同一指令識別碼的內容不同")
-            return 200, view(a)
+            return 200, replay_view(a, previous)
         require(body.get("version") == a["version"], 409, "畫面版本已更新，請重新載入")
         record = dict(signature=signature, status="COMMITTED")
         if action == "commands":
@@ -233,7 +242,25 @@ def submit_attempt_action(user, attempt_id, action, body):
         a["commands"][command_id] = record
         a["version"] += 1
         save(db, a)
-        return 200, view(a)
+
+    # 回合已提交後才寄送；失敗只回報狀態，不回滾課堂狀態，也不重寄。
+    result = view(a)
+    if action != "commands" or not mailer.enabled():
+        return 200, result
+    sent, status = mailer.send_turn_record(a, turn)
+    outcome = dict(sent=sent, status=status)
+    result["mail"] = outcome
+    try:
+        with transaction() as db:
+            saved = lookup(db, user, attempt_id)
+            previous = saved["commands"].get(command_id)
+            if previous is not None:
+                previous["mail"] = outcome
+                save(db, saved)
+    except (ApiError, sqlite3.Error):
+        # 郵件狀態僅供畫面提示，寫入失敗不影響已提交的回合。
+        pass
+    return 200, result
 
 
 def new_attempt(db, user, scenario, retry=None):
@@ -447,7 +474,7 @@ class Handler(BaseHTTPRequestHandler):
     def dispatch(self):
         path = urlsplit(self.path).path
         if path in ("/healthz", "/api/healthz") and self.command == "GET":
-            return self.respond(200, dict(ok=True, **ai.mode_info()))
+            return self.respond(200, dict(ok=True, **ai.mode_info(), mail=mailer.status()))
         if path == "/api/mode" and self.command == "GET":
             return self.respond(200, ai.mode_info())
         assets = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
@@ -594,6 +621,11 @@ if __name__ == "__main__":
     mode = ai.mode_info()
     print(f"AI模式：{mode['mode']}" + (f"（{mode.get('provider')}/{mode.get('model')}）"
                                      if mode['mode'] == "AI" else "（未設定AIKEY）"), flush=True)
+    mail = mailer.status()
+    if mail["enabled"]:
+        print(f"郵件：啟用（每回合寄送至{mailer.config()['to']}）", flush=True)
+    else:
+        print(f"郵件：未啟用（{mail['problem'] or 'POC_MAIL=off'}）", flush=True)
     if HOST == "0.0.0.0":
         print("警告：監聽所有介面。對外服務請使用HTTPS與邀請帳號。", flush=True)
     Server((HOST, port), Handler).serve_forever()

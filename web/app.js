@@ -182,6 +182,9 @@ async function control(action, data = {}) {
     sessionStorage.removeItem(key); pending = null;
     if (action === "commands" && data.kind === "SPEAK") draft = "";
     render();
+    if (attempt.mail && attempt.mail.sent === false && attempt.mail.status !== "disabled") {
+      msg("第" + attempt.turns.length + "回合已保存，但紀錄郵件未寄出（" + attempt.mail.status + "）。");
+    }
   } catch(error) {
     if (error.status && error.status < 500) { sessionStorage.removeItem(key); pending = null; }
     render();
