@@ -59,44 +59,25 @@ def password_hash(password, salt):
 
 
 def account_rows():
-    raw = os.environ.get("POC_ACCOUNTS_JSON", "").strip()
-    if raw:
-        try:
-            items = json.loads(raw)
-        except ValueError:
-            sys.exit("POC_ACCOUNTS_JSON格式錯誤")
-        if not isinstance(items, list):
-            sys.exit("POC_ACCOUNTS_JSON須為陣列")
-        rows = []
-        for item in items:
-            if not isinstance(item, dict):
-                sys.exit("POC_ACCOUNTS_JSON每個項目須為物件")
-            name, role = item.get("name"), item.get("role")
-            cohort, password = item.get("cohort"), item.get("password")
-            if (isinstance(name, str) and name.strip() and role in ("trainee", "instructor")
-                    and isinstance(cohort, str) and cohort.strip()
-                    and isinstance(password, str) and 0 < len(password) <= 256):
-                rows.append((name.strip(), role, cohort.strip(), password))
-        if not rows:
-            sys.exit("POC_ACCOUNTS_JSON沒有有效帳號")
-        return rows
-    if not ACCOUNTS.is_file():
-        return None
+    """唯讀 accounts.local.txt；不讀取 POC_ACCOUNTS_JSON 環境變數。
+    檔案格式：每行 `name role cohort password`（中間以空白分隔）
+    若檔案不存在或無有效行，回傳 None（導致啟動時顯示提示，不產生隨機密碼）。"""
     rows = []
-    for line in ACCOUNTS.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = line.strip().lstrip("\ufeff")
-        if not line or line.startswith("#"):
-            continue
-        parts = line.split()
-        if len(parts) >= 4 and parts[1] in ("trainee", "instructor"):
-            rows.append((parts[0], parts[1], parts[2], " ".join(parts[3:])))
-    return rows
+    if ACCOUNTS.is_file():
+        for line in ACCOUNTS.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip().lstrip("\ufeff")
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split()
+            if len(parts) >= 4 and parts[1] in ("trainee", "instructor"):
+                rows.append((parts[0], parts[1], parts[2], " ".join(parts[3:])))
+    return rows if rows else None
 
 
 def setup():
     rows = account_rows()
     if RENDER and not rows:
-        sys.exit("Render部署未取得邀請帳號：請設定POC_ACCOUNTS_JSON。"
+        sys.exit("Render部署未取得邀請帳號：請確認 accounts.local.txt 存在並有效，或改為設定 POC_ACCOUNTS_JSON 環境變數（現已棄用）。"
                  "未設定時不會產生或印出隨機示範密碼。")
     DB.parent.mkdir(parents=True, exist_ok=True)
     with transaction() as db:
