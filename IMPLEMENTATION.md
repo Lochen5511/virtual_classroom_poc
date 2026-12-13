@@ -15,7 +15,7 @@
 | NFR-9／T0-3 | 加入POC_HOST、POC_PUBLIC_HOST、POC_PUBLIC_SCHEME、POC_CERT／POC_KEY，以及add-user、list-users、reset-password與登入限流；資料庫仍在data/classroom.sqlite3。實測0.0.0.0綁定、帳號管理、Origin核對、Secure cookie、10次失敗限流、自簽憑證TLS登入與本機SQLite集中寫入；4組 unittest 全通過 | 正式憑證、公開網域DNS、對外負載、防火牆與路由器設定未測 |
 | 帳號檔／一鍵啟動 | 新增accounts.local.txt(格式：帳號 角色 班群 密碼)與start-public.ps1；setup()以檔案為來源upsert。實測檔案密碼登入真實DB、手動新增帳號重啟後生效、unittest未受檔案影響 | 明文密碼需靠本機檔案權限保護；正式秘密管理未做 |
 | NFR-10／T0-4 | 新增start-tunnel.ps1，取得cloudflared暫時隧道網址並寫入start-public.ps1的$publicHost／$publicScheme，再啟動伺服器；修正server.py與start-public.ps1在隧道模式下多印端口。實測假隧道取得網址並寫入變數、真實cloudflared取得trycloudflare網址、外部HTTPS未登入回401、用帳號檔密碼登入回200且cookie含Secure；端口佔用與找不到cloudflared皆回明確錯誤；4組unittest全通過 | 臨時網址每次啟動更換；固定網域、正式憑證、隧道帳號與對外負載未驗證 |
-| NFR-11／T0-5、T3-2 | 新增ai.py供應者中立轉接器與`.env`靜默載入；有AIKEY即AI模式，缺少或`POC_AI=off`時示範模式。新增三種角色輸出驗證、逾時與有界替補；engine.py失敗回退固定規則；server.py把模型呼叫移出交易，以兩個短交易重驗command_id與版本，並新增model_calls、`/api/mode`、`/healthz`；模型用量另以短交易記錄，提交競爭失敗仍保留。新增render.yaml、requirements.txt、.env.example與.gitignore；Render無帳號檔時先檢查資料庫，無帳號且非管理指令才啟動失敗，不產生或印出隨機示範密碼；`add-user`／`reset-password`／`list-users`可佈建帳號。以假模型端點驗證AI模式、來源、無效輸出回退、示範模式與競爭失敗仍記錄用量；實際`.env`顯示mode AI、provider openai、model gpt-4o-mini且無金鑰外洩；真實金鑰單次語意解讀成功；模擬Render環境`/healthz`200、`/api/mode`可讀、帳號登入200、SQLite建立，無帳號且無資料庫時明確失敗，`add-user`佈建後可啟動且不建立示範帳號；18組unittest與JavaScript語法檢查通過 | 尚未在Render.com實際部署；未執行完整24回合真實AI演練；延遲、成本、token用量、替補率、持久磁碟重啟與備份還原未驗證 |
+| NFR-11／T0-5、T3-2 | 新增ai.py供應者中立轉接器與`.env`靜默載入；有AIKEY即AI模式，缺少或`POC_AI=off`時示範模式。新增三種角色輸出驗證、逾時與有界替補；engine.py失敗回退固定規則；server.py把模型呼叫移出交易，以兩個短交易重驗command_id與版本，並新增model_calls、`/api/mode`、`/healthz`；模型用量另以短交易記錄，提交競爭失敗仍保留。新增render.yaml、requirements.txt、.env.example與.gitignore；Render無帳號檔時先檢查資料庫，無帳號且非管理指令才啟動失敗，不產生或印出隨機示範密碼；`add-user`／`reset-password`／`list-users`可佈建帳號。以假模型端點驗證AI模式、來源、無效輸出回退、示範模式與競爭失敗仍記錄用量；實際`.env`顯示mode AI、provider openai、model gpt-4o-mini且無金鑰外洩；真實金鑰單次語意解讀成功；模擬Render環境`/healthz`200、`/api/mode`可讀、帳號登入200、SQLite建立，無帳號且無資料庫時明確失敗，`add-user`佈建後可啟動且不建立示範帳號；19組unittest與JavaScript語法檢查通過 | 尚未在Render.com實際部署；未執行完整24回合真實AI演練；延遲、成本、token用量、替補率、持久磁碟重啟與備份還原未驗證 |
 
 ## 模式與驗收界線
 
@@ -49,6 +49,6 @@ AI模式由後端環境變數控制，金鑰不會送到前端：
 
 ## Render.com部署設定
 
-`render.yaml`定義Python服務、健康檢查`/healthz`、`POC_DB=/var/data/classroom.sqlite3`與1GB持久磁碟。`PORT`與`RENDER_EXTERNAL_HOSTNAME`由Render提供；HTTPS由Render終止。Render沒有`accounts.local.txt`時，先檢查SQLite是否已有邀請帳號：有帳號則直接啟動；無帳號且非管理指令時才啟動失敗，不會退回本機示範帳號或印出隨機密碼。`add-user`、`reset-password`與`list-users`可在無帳號檔時執行，用於在Render Shell佈建或重設帳號。
+`render.yaml`定義Python服務、健康檢查`/healthz`、`POC_DB=/var/data/classroom.sqlite3`與1GB持久磁碟。`PORT`與`RENDER_EXTERNAL_HOSTNAME`由Render提供；HTTPS由Render終止。Render沒有`accounts.local.txt`時，先檢查SQLite是否已有邀請帳號：有帳號則直接啟動；無帳號且非管理指令時才啟動失敗，不會退回本機示範帳號或印出隨機密碼。`add-user`、`reset-password`與`list-users`可在無帳號檔時執行，用於在Render Shell佈建或重設帳號。Render環境固定監聽`0.0.0.0`(忽略`POC_HOST`)，`PORT`未設定時預設10000；綁定成功後日誌顯示實際位址與埠，可用來確認服務是否真的開始監聽。
 
 已用模擬Render環境驗證健康檢查、模式端點、環境變數帳號登入、SQLite建立、無帳號且無資料庫時的啟動失敗，以及以`add-user`佈建後可啟動、`list-users`可用且不建立預設示範帳號。尚未建立遠端儲存庫、尚未實際部署，因此持久磁碟重啟、備份還原與對外HTTPS負載仍未驗證。免費方案沒有持久磁碟，重新部署會重置SQLite；本Blueprint預設使用付費starter方案。

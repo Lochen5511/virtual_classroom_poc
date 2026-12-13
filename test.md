@@ -5,7 +5,7 @@
 > v0.2變更摘要：新增TC-N9公網邀請模式驗證，對應NFR-9。其餘案例未變動。
 > v0.3變更摘要：新增TC-N10一鍵公網隧道啟動驗證，對應NFR-10。其餘案例未變動。
 > v0.4變更摘要：新增TC-N11 AI連線模式與Render設定驗證，對應NFR-11。記錄自動化測試、實際金鑰單次呼叫與模擬Render結果，均標為部分；實際Render部署與完整24回合真實AI演練仍未執行。
-> v0.6變更摘要：更新TC-N11的Render帳號守門驗證，對應NFR-11。新增既有資料庫帳號可啟動、管理指令可佈建且不建立示範帳號的案例。v0.5郵件功能以test_mail.py驗證，本文件未新增對應案例。
+> v0.6變更摘要：更新TC-N11的Render帳號守門驗證，對應NFR-11。新增既有資料庫帳號可啟動、管理指令可佈建且不建立示範帳號的案例，並確認Render環境忽略`POC_HOST`、固定監聽`0.0.0.0`。v0.5郵件功能以test_mail.py驗證，本文件未新增對應案例。
 > 本套件為規劃文件；程式已完成本機PoC並執行部分自動化測試，但尚未部署或完成完整系統測試。已確認需求與設計假設分列。
 
 > 對應規格：spec.md v0.6｜測試版本：v0.6｜日期：2026-12-13｜測試人員：自動化測試與本機驗證
@@ -687,14 +687,14 @@
   1. 以本機假模型端點啟動`test_ai.py`，分別測AI模式、AI來源、回饋來源、無效輸出回退、`POC_AI=off`示範模式，以及模型呼叫後提交因競爭失敗時仍保留用量紀錄。
   2. 以實際`.env`啟動但不送出模型呼叫，查詢`/api/mode`，確認模式、供應者與模型名稱，並檢查回應不含金鑰。
   3. 以真實金鑰執行一次最小`interpret_teacher_move`呼叫，記錄是否成功與標記，不輸出金鑰。
-  4. 以模擬Render環境變數啟動：`RENDER_EXTERNAL_HOSTNAME`、暫存SQLite，檢查`/healthz`、`/api/mode`與登入；再移除帳號變數並指向不存在的帳號檔，確認無既有帳號時啟動直接失敗且輸出不含隨機密碼；以`add-user`建立帳號後，確認同一環境可再次啟動，且清單不含預設示範帳號。
+  4. 以模擬Render環境變數啟動：`RENDER_EXTERNAL_HOSTNAME`、暫存SQLite，檢查`/healthz`、`/api/mode`與登入；再移除帳號變數並指向不存在的帳號檔，確認無既有帳號時啟動直接失敗且輸出不含隨機密碼；以`add-user`建立帳號後，確認同一環境可再次啟動，且清單不含預設示範帳號；設`POC_HOST=127.0.0.1`時確認日誌顯示監聽`0.0.0.0`並忽略該值。
   5. 執行`py -3.12 -m unittest -v`與`node --check web/app.js`。
 - 預期結果：有`AIKEY`時顯示AI連線模式，無金鑰或`POC_AI=off`時顯示合成示範模式；無效模型輸出回退固定規則且標示來源；所有回應、匯出與日誌不含金鑰；Render所需健康檢查與環境變數帳號可用，無帳號且無既有帳號時明確失敗，已有帳號或管理指令時可執行；模型呼叫不在資料庫長交易內等待。
 - 尚須人工或實機完成：完整24回合真實AI角色與回饋品質、延遲、成本、token用量、Render.com實際部署、持久磁碟重啟、備份還原與對外HTTPS負載。
 
 | 實際結果／證據位置 | 通過 |
 | --- | --- |
-| `test_ai.py`七案通過：AI模式回`mode: AI`、學生來源含`AI生成`、回饋為`AI生成，待人工核對`、注入非JSON後解讀回`AI解讀失敗`且對話`fallback`、`POC_AI=off`回`DEMO`且來源為示範規則；另以延遲假模型與暫停競爭，讓原回合提交失敗，`model_calls`的interpret成功筆數仍增加，證明用量不依賴課堂寫入成功；模擬Render環境缺少帳號來源且無帳號檔時，啟動回傳非零、stderr含`accounts.local.txt`相關提示、stdout無`本機示範登入`、資料庫未建立；另以`add-user`在相同環境建立teacher後，`list-users`僅回teacher，`setup()`可成功完成且不建立預設示範帳號；`test_poc.py`四案仍通過；全部18組unittest通過。實際`.env`啟動顯示`mode: AI`、`provider: openai`、`model: gpt-4o-mini`，`/api/mode`與匯出檢查未含金鑰。真實金鑰單次`interpret_teacher_move`回`uncertain: False`、`tags: ['SET_EXPECTATION']`，未輸出金鑰。模擬Render環境`/healthz`回200 DEMO、`/api/mode`可讀、帳號登入回200、SQLite在指定路徑建立。`node --check web/app.js`通過 | 部分(未在Render.com實際部署；未執行完整24回合真實AI演練；延遲、成本、替補率與持久磁碟還原未量測) |
+| `test_ai.py`八案通過：AI模式回`mode: AI`、學生來源含`AI生成`、回饋為`AI生成，待人工核對`、注入非JSON後解讀回`AI解讀失敗`且對話`fallback`、`POC_AI=off`回`DEMO`且來源為示範規則；另以延遲假模型與暫停競爭，讓原回合提交失敗，`model_calls`的interpret成功筆數仍增加，證明用量不依賴課堂寫入成功；模擬Render環境缺少帳號來源且無帳號檔時，啟動回傳非零、stderr含`accounts.local.txt`相關提示、stdout無`本機示範登入`、資料庫未建立；另以`add-user`在相同環境建立teacher後，`list-users`僅回teacher，`setup()`可成功完成且不建立預設示範帳號；設`POC_HOST=127.0.0.1`時日誌顯示`監聽：0.0.0.0:<PORT>`並忽略POC_HOST，`/healthz`回200；`test_poc.py`四案仍通過；全部19組unittest通過。實際`.env`啟動顯示`mode: AI`、`provider: openai`、`model: gpt-4o-mini`，`/api/mode`與匯出檢查未含金鑰。真實金鑰單次`interpret_teacher_move`回`uncertain: False`、`tags: ['SET_EXPECTATION']`，未輸出金鑰。模擬Render環境`/healthz`回200 DEMO、`/api/mode`可讀、帳號登入回200、SQLite在指定路徑建立。`node --check web/app.js`通過 | 部分(未在Render.com實際部署；未執行完整24回合真實AI演練；延遲、成本、替補率與持久磁碟還原未量測) |
 
 ## 4.完整情境測試
 

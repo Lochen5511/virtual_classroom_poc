@@ -2,6 +2,7 @@
 import http.cookiejar
 import json
 import os
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -13,7 +14,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.request import HTTPCookieProcessor, Request, build_opener
+from urllib.request import HTTPCookieProcessor, Request, build_opener, urlopen
 
 KEY = "test-secret-key-do-not-leak"
 SLOW_ARMED = threading.Event()
@@ -295,6 +296,36 @@ class RenderAccountGuard(unittest.TestCase):
                                      capture_output=True, text=True, encoding="utf-8", env=env, timeout=30)
             self.assertEqual(0, started.returncode, started.stderr)
             self.assertNotIn("本機示範登入", started.stdout)
+
+    def test_render_binds_public_interface(self):
+        with tempfile.TemporaryDirectory() as temp:
+            temp = Path(temp)
+            accounts = temp / "accounts.txt"
+            accounts.write_text("teacher instructor demo pass1234\n", encoding="utf-8")
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", 0))
+                port = probe.getsockname()[1]
+            env = self.render_env(temp, temp / "render.sqlite3")
+            env.update(POC_ACCOUNTS=str(accounts), POC_HOST="127.0.0.1", PORT=str(port))
+            proc = subprocess.Popen([sys.executable, "server.py"], env=env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    text=True, encoding="utf-8")
+            try:
+                ok = False
+                deadline = time.time() + 20
+                while time.time() < deadline and proc.poll() is None:
+                    try:
+                        with urlopen(f"http://127.0.0.1:{port}/healthz", timeout=2) as resp:
+                            ok = resp.status == 200
+                            break
+                    except Exception:
+                        time.sleep(0.3)
+            finally:
+                proc.terminate()
+                out, err = proc.communicate(timeout=10)
+            self.assertTrue(ok, err)
+            self.assertIn("監聽：0.0.0.0:", out)
+            self.assertIn("忽略POC_HOST=127.0.0.1", out)
 
 
 if __name__ == "__main__":

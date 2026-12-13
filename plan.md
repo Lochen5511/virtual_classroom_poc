@@ -12,7 +12,7 @@
 
 > v0.5變更摘要：新增3.6每回合郵件通知，對應spec.md NFR-12。`mailer.py`以標準函式庫`smtplib`寄送已提交回合，預設Gmail SSL 465；只在後端讀取寄件者、收件者與應用程式密碼。寄送在資料庫交易外、以有界逾時同步執行，失敗只回報狀態，不影響已提交回合；同一`command_id`重送不再寄送，回看、回饋與匯出也不寄送。`/healthz`與啟動訊息明示郵件是否啟用。Render免費方案封鎖465／587，須用付費方案；實際寄送與退信尚未驗證。
 
-> v0.6變更摘要：修正3.5的Render帳號守門，對應spec.md NFR-11。`setup()`先檢查持久資料庫是否已有邀請帳號，有則不因缺少帳號檔而退出；`add-user`／`reset-password`／`list-users`不受守門限制；Render不再建立預設示範帳號。Dockerfile移除`|| true`，避免套件安裝失敗被忽略。
+> v0.6變更摘要：修正3.5的Render帳號守門，對應spec.md NFR-11。`setup()`先檢查持久資料庫是否已有邀請帳號，有則不因缺少帳號檔而退出；`add-user`／`reset-password`／`list-users`不受守門限制；Render不再建立預設示範帳號。Render固定監聽`0.0.0.0`、`PORT`未設定時預設10000，並在綁定後印出位址與埠。Dockerfile移除`|| true`，避免套件安裝失敗被忽略。
 
 ## 1. 實作目標與決策基線
 
@@ -101,7 +101,7 @@ SQLite適合部分本地及伺服器端應用，但同一資料庫同時只有�
 
 `server.py`把模型呼叫移出資料庫交易：先以短交易驗證擁有權、`command_id`與版本並取得快照，交易外等待模型，再以第二個短交易重新檢查`command_id`與版本後原子提交；同一`command_id`重送回傳原結果，內容不同或版本已變則拒絕。已發生的模型用量另以短交易記錄，即使提交因競爭失敗仍保留，避免成本紀錄依賴課堂寫入成功。新增`model_calls`資料表記錄角色、供應者、模型、狀態、耗時與token用量，不記錄金鑰或隱藏推理；本版尚未把每筆呼叫關聯到`attempt_id`，屬PoC簡化，正式試行應補上以支援成本歸戶。新增`GET /api/mode`與`GET /healthz`，前端據此顯示「AI連線模式」或「合成示範模式」，回饋區塊顯示草稿來源。
 
-Render部署新增`render.yaml`：使用Python執行環境、`PORT`、`POC_HOST=0.0.0.0`、`POC_PUBLIC_SCHEME=https`、健康檢查`/healthz`與掛載於`/var/data`的1GB持久磁碟，SQLite路徑設為`/var/data/classroom.sqlite3`。HTTPS由Render終止。Render不讀`accounts.local.txt`時，先檢查持久資料庫是否已有邀請帳號：有帳號則直接啟動；無帳號且非管理指令時才啟動失敗，且不建立四個預設帳號或印出隨機示範密碼。`add-user`／`reset-password`／`list-users`可在無帳號檔時執行以佈建帳號。`AIKEY`設為不同步的秘密值，只填在部署平台。`requirements.txt`僅說明無第三方依賴；`.gitignore`排除`.env`、帳號檔與資料庫。免費方案沒有持久磁碟，重新部署會重置SQLite，不能冒充持久儲存。
+Render部署新增`render.yaml`：使用Python執行環境、`PORT`、`POC_HOST=0.0.0.0`、`POC_PUBLIC_SCHEME=https`、健康檢查`/healthz`與掛載於`/var/data`的1GB持久磁碟，SQLite路徑設為`/var/data/classroom.sqlite3`。HTTPS由Render終止。Render環境固定監聽`0.0.0.0`(忽略`POC_HOST`)；`PORT`未設定時預設10000，綁定成功後印出實際位址與埠。Render不讀`accounts.local.txt`時，先檢查持久資料庫是否已有邀請帳號：有帳號則直接啟動；無帳號且非管理指令時才啟動失敗，且不建立四個預設帳號或印出隨機示範密碼。`add-user`／`reset-password`／`list-users`可在無帳號檔時執行以佈建帳號。`AIKEY`設為不同步的秘密值，只填在部署平台。`requirements.txt`僅說明無第三方依賴；`.gitignore`排除`.env`、帳號檔與資料庫。免費方案沒有持久磁碟，重新部署會重置SQLite，不能冒充持久儲存。
 
 本版限制：只以一個真實金鑰完成一次最小語意解讀呼叫，尚未執行完整24回合真實AI演練，成本、延遲、替補率與token用量未量測；Render尚未實際部署，持久磁碟、備份還原、HTTPS與對外負載未驗證。`.env`載入是為了本機與單一服務主機的便利，不是正式秘密管理器；正式試行應改用部署平台的祕密設定。
 

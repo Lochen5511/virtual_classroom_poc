@@ -23,7 +23,8 @@ ROOT = Path(__file__).resolve().parent
 DB = Path(os.environ.get("POC_DB", ROOT / "data" / "classroom.sqlite3"))
 DAY = 86400
 RENDER = bool(os.environ.get("RENDER") or os.environ.get("RENDER_EXTERNAL_HOSTNAME"))
-HOST = os.environ.get("POC_HOST") or ("0.0.0.0" if RENDER else "127.0.0.1")
+# Render的Web Service必須監聽0.0.0.0；POC_HOST只在本機或隧道模式生效。
+HOST = "0.0.0.0" if RENDER else (os.environ.get("POC_HOST") or "127.0.0.1")
 PUBLIC_HOST = os.environ.get("POC_PUBLIC_HOST") or os.environ.get("RENDER_EXTERNAL_HOSTNAME", "")
 PUBLIC_SCHEME = os.environ.get("POC_PUBLIC_SCHEME") or ("https" if RENDER or PUBLIC_HOST else "http")
 CERT = os.environ.get("POC_CERT", "")
@@ -558,6 +559,7 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     os.umask(0o077)
+    print("啟動：初始化", file=sys.stderr, flush=True)
     setup()
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "add-user" and len(sys.argv) == 5:
@@ -608,7 +610,11 @@ if __name__ == "__main__":
                     raise
             return sock, address
 
-    port = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else int(os.environ.get("PORT", "8000") or 8000)
+    port = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else int(os.environ.get("PORT") or (10000 if RENDER else 8000))
+    httpd = Server((HOST, port), Handler)
+    print(f"監聽：{HOST}:{port}", flush=True)
+    if RENDER and os.environ.get("POC_HOST") not in (None, "", "0.0.0.0"):
+        print(f"警告：Render需要監聽0.0.0.0，已忽略POC_HOST={os.environ['POC_HOST']}", flush=True)
     scheme = "https" if context or PUBLIC_SCHEME == "https" else "http"
     public = PUBLIC_HOST or HOST
     suffix = "" if (scheme == "https" and not context and ":" not in public) else f":{port}"
@@ -624,4 +630,4 @@ if __name__ == "__main__":
         print(f"郵件：未啟用（{mail['problem'] or 'POC_MAIL=off'}）", flush=True)
     if HOST == "0.0.0.0":
         print("警告：監聽所有介面。對外服務請使用HTTPS與邀請帳號。", flush=True)
-    Server((HOST, port), Handler).serve_forever()
+    httpd.serve_forever()
