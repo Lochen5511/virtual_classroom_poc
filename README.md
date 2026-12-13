@@ -63,20 +63,15 @@ alice trainee demo 你的密碼
 
 1. 建立git儲存庫並推到GitHub。`.env`、`accounts.local.txt`與`data/`已被`.gitignore`排除，不會上傳。
 2. 在Render.com選擇New → Blueprint，連接該儲存庫；Render會讀取`render.yaml`。
-3. 在環境變數設定兩個秘密值：
+3. 在環境變數設定一個秘密值：
    - `AIKEY`：模型金鑰。留空則部署後為合成示範模式。
-   - `POC_ACCOUNTS_JSON`：邀請帳號陣列，例如
-     ```json
-     [{"name":"trainee","role":"trainee","cohort":"demo","password":"自行設定"}]
-     ```
-     角色只能是`trainee`或`instructor`；不同`cohort`的紀錄互相隔離。
 4. 部署完成後開啟Render提供的`https://<服務名稱>.onrender.com`，確認畫面顯示正確模式，再用上述帳號登入。
 5. 之後在Render修改環境變數會重新部署；已提交紀錄應留在持久磁碟。
 
 注意：
 
 - 免費方案沒有持久磁碟，重新部署或重新啟動可能重置SQLite；`render.yaml`預設使用付費`starter`方案。
-- 本機或用隧道時的`accounts.local.txt`不會出現在Render；Render以`POC_ACCOUNTS_JSON`為帳號來源。兩者都沒有時，服務會直接啟動失敗，不會產生或顯示隨機示範密碼。
+- 本機或用隧道時的`accounts.local.txt`不會出現在Render；無帳號來源時，服務會直接啟動失敗，不會產生或顯示隨機示範密碼。
 - 目前只在模擬Render環境驗證健康檢查、模式端點、環境變數帳號登入與SQLite建立，尚未從這個環境實際建立Render服務。實際部署後仍須驗證重啟後紀錄保留、備份還原、HTTPS與對外負載。
 
 ## 本機手動啟動
@@ -131,9 +126,9 @@ AIKEY=你的金鑰
 
 - 九組HTTP整合測試全部通過：`py -3.12 -m unittest -v`。
 - AI模式以本機假模型端點驗證：模式端點、AI學生來源、AI回饋來源、無效輸出回退、`POC_AI=off`示範模式，以及提交因競爭失敗時仍保留模型用量；回應與匯出不含測試金鑰。
-- 模擬Render環境缺少`POC_ACCOUNTS_JSON`且無帳號檔時，啟動直接失敗且不輸出隨機密碼。
+- 模擬Render環境缺少帳號來源且無帳號檔時，啟動直接失敗且不輸出隨機密碼。
 - 用實際`.env`啟動偵測到`mode: AI`、`provider: openai`、`model: gpt-4o-mini`，`/api/mode`未外洩金鑰；真實金鑰執行一次最小語意解讀呼叫成功。
-- 模擬Render環境：`/healthz`回200、`/api/mode`可讀、`POC_ACCOUNTS_JSON`帳號登入回200、SQLite在指定路徑建立。
+- 模擬Render環境：`/healthz`回200、`/api/mode`可讀、帳號登入回200、SQLite在指定路徑建立。
 - 用`accounts.local.txt`的密碼登入成功；手動新增帳號後重啟可登入。
 - `POC_HOST=0.0.0.0`綁定、帳號管理指令、惡意Origin回403、公網網域Origin回201、Secure cookie、連續10次登入失敗回429。
 - 自簽憑證的HTTPS握手與登入成功；演練寫入本機同一份SQLite。

@@ -59,7 +59,7 @@ def password_hash(password, salt):
 
 
 def account_rows():
-    """唯讀 accounts.local.txt；不讀取 POC_ACCOUNTS_JSON 環境變數。
+    """唯讀 accounts.local.txt。
     檔案格式：每行 `name role cohort password`（中間以空白分隔）
     若檔案不存在或無有效行，回傳 None（導致啟動時顯示提示，不產生隨機密碼）。"""
     rows = []
@@ -77,7 +77,7 @@ def account_rows():
 def setup():
     rows = account_rows()
     if RENDER and not rows:
-        sys.exit("Render部署未取得邀請帳號：請確認 accounts.local.txt 存在並有效，或改為設定 POC_ACCOUNTS_JSON 環境變數（現已棄用）。"
+        sys.exit("Render部署未取得邀請帳號：請確認 accounts.local.txt 存在並有效。"
                  "未設定時不會產生或印出隨機示範密碼。")
     DB.parent.mkdir(parents=True, exist_ok=True)
     with transaction() as db:

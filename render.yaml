@@ -18,8 +18,6 @@ services:
         value: /var/data/classroom.sqlite3
       - key: AIKEY
         sync: false
-      - key: POC_ACCOUNTS_JSON
-        sync: false
     disks:
       - name: classroom-data
         mountPath: /var/data

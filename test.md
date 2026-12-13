@@ -686,14 +686,14 @@
   1. 以本機假模型端點啟動`test_ai.py`，分別測AI模式、AI來源、回饋來源、無效輸出回退、`POC_AI=off`示範模式，以及模型呼叫後提交因競爭失敗時仍保留用量紀錄。
   2. 以實際`.env`啟動但不送出模型呼叫，查詢`/api/mode`，確認模式、供應者與模型名稱，並檢查回應不含金鑰。
   3. 以真實金鑰執行一次最小`interpret_teacher_move`呼叫，記錄是否成功與標記，不輸出金鑰。
-  4. 以模擬Render環境變數啟動：`RENDER_EXTERNAL_HOSTNAME`、`POC_ACCOUNTS_JSON`與暫存SQLite，檢查`/healthz`、`/api/mode`與登入；再移除`POC_ACCOUNTS_JSON`並指向不存在的帳號檔，確認啟動直接失敗且輸出不含隨機密碼。
+  4. 以模擬Render環境變數啟動：`RENDER_EXTERNAL_HOSTNAME`、暫存SQLite，檢查`/healthz`、`/api/mode`與登入；再移除帳號變數並指向不存在的帳號檔，確認啟動直接失敗且輸出不含隨機密碼。
   5. 執行`py -3.12 -m unittest -v`與`node --check web/app.js`。
 - 預期結果：有`AIKEY`時顯示AI連線模式，無金鑰或`POC_AI=off`時顯示合成示範模式；無效模型輸出回退固定規則且標示來源；所有回應、匯出與日誌不含金鑰；Render所需健康檢查與環境變數帳號可用，缺少帳號來源時明確失敗；模型呼叫不在資料庫長交易內等待。
 - 尚須人工或實機完成：完整24回合真實AI角色與回饋品質、延遲、成本、token用量、Render.com實際部署、持久磁碟重啟、備份還原與對外HTTPS負載。
 
 | 實際結果／證據位置 | 通過 |
 | --- | --- |
-| `test_ai.py`五案通過：AI模式回`mode: AI`、學生來源含`AI生成`、回饋為`AI生成，待人工核對`、注入非JSON後解讀回`AI解讀失敗`且對話`fallback`、`POC_AI=off`回`DEMO`且來源為示範規則；另以延遲假模型與暫停競爭，讓原回合提交失敗，`model_calls`的interpret成功筆數仍增加，證明用量不依賴課堂寫入成功；模擬Render環境缺少`POC_ACCOUNTS_JSON`且無帳號檔時，啟動回傳非零、stderr含`POC_ACCOUNTS_JSON`、stdout無`本機示範登入`、資料庫未建立；`test_poc.py`四案仍通過；全部9組unittest通過。實際`.env`啟動顯示`mode: AI`、`provider: openai`、`model: gpt-4o-mini`，`/api/mode`與匯出檢查未含金鑰。真實金鑰單次`interpret_teacher_move`回`uncertain: False`、`tags: ['SET_EXPECTATION']`，未輸出金鑰。模擬Render環境`/healthz`回200 DEMO、`/api/mode`可讀、`POC_ACCOUNTS_JSON`帳號登入回200、SQLite在指定路徑建立。`node --check web/app.js`通過 | 部分(未在Render.com實際部署；未執行完整24回合真實AI演練；延遲、成本、替補率與持久磁碟還原未量測) |
+| `test_ai.py`五案通過：AI模式回`mode: AI`、學生來源含`AI生成`、回饋為`AI生成，待人工核對`、注入非JSON後解讀回`AI解讀失敗`且對話`fallback`、`POC_AI=off`回`DEMO`且來源為示範規則；另以延遲假模型與暫停競爭，讓原回合提交失敗，`model_calls`的interpret成功筆數仍增加，證明用量不依賴課堂寫入成功；模擬Render環境缺少帳號來源且無帳號檔時，啟動回傳非零、stderr含`accounts.local.txt`相關提示、stdout無`本機示範登入`、資料庫未建立；`test_poc.py`四案仍通過；全部9組unittest通過。實際`.env`啟動顯示`mode: AI`、`provider: openai`、`model: gpt-4o-mini`，`/api/mode`與匯出檢查未含金鑰。真實金鑰單次`interpret_teacher_move`回`uncertain: False`、`tags: ['SET_EXPECTATION']`，未輸出金鑰。模擬Render環境`/healthz`回200 DEMO、`/api/mode`可讀、帳號登入回200、SQLite在指定路徑建立。`node --check web/app.js`通過 | 部分(未在Render.com實際部署；未執行完整24回合真實AI演練；延遲、成本、替補率與持久磁碟還原未量測) |
 
 ## 4.完整情境測試
 

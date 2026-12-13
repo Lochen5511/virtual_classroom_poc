@@ -57,8 +57,8 @@ M1與M2的任務完成，代表該階段實作及測試替身的契約驗證完�
 - [x] **T0-5 完成Render.com部署設定(v0.4)**
   - 相依：T0-2。
   - 對應：NFR-11。
-  - 做法：新增`render.yaml`、`requirements.txt`、`.gitignore`與`.env.example`；支援`PORT`、`0.0.0.0`、`RENDER_EXTERNAL_HOSTNAME`、`/healthz`、`/var/data`持久磁碟與`POC_ACCOUNTS_JSON`。金鑰與帳號JSON設為不進版本控制的秘密值。
-  - 驗證方式：以模擬Render環境變數啟動，確認`/healthz`回200、`/api/mode`可讀、`POC_ACCOUNTS_JSON`帳號可登入、SQLite在指定路徑建立；另確認Render環境缺少`POC_ACCOUNTS_JSON`且無帳號檔時啟動失敗，且不輸出隨機示範密碼；尚未在Render.com實際部署，因此只勾設定完成，不勾部署完成。
+  - 做法：新增`render.yaml`、`requirements.txt`、`.gitignore`與`.env.example`；支援`PORT`、`0.0.0.0`、`RENDER_EXTERNAL_HOSTNAME`、`/healthz`、`/var/data`持久磁碟。金鑰設為不進版本控制的秘密值。
+  - 驗證方式：以模擬Render環境變數啟動，確認`/healthz`回200、`/api/mode`可讀、帳號可登入、SQLite在指定路徑建立；另確認Render環境缺少帳號來源且無帳號檔時啟動失敗，且不輸出隨機示範密碼；尚未在Render.com實際部署，因此只勾設定完成，不勾部署完成。
 
 - [x] **T0-6 完成每回合郵件通知(v0.5)**
   - 相依：T0-2。
@@ -182,7 +182,7 @@ M1與M2的任務完成，代表該階段實作及測試替身的契約驗證完�
 - [ ] **T5-4 完成Render.com實際部署與持久化驗證(v0.4)**
   - 相依：T0-5、T3-2。
   - 對應：NFR-6、NFR-11。
-  - 做法：建立遠端儲存庫，以Blueprint或手動方式部署到Render.com；設定`AIKEY`、`POC_ACCOUNTS_JSON`與持久磁碟，發送HTTPS連結給受邀者。
+  - 做法：建立遠端儲存庫，以Blueprint或手動方式部署到Render.com；設定`AIKEY`與持久磁碟，發送HTTPS連結給受邀者。
   - 驗證方式：確認`/healthz`200、HTTPS登入、跨裝置連入、重啟後SQLite紀錄仍在、回看零模型呼叫、備份與還原；量測真實AI延遲、成本與替補率。
   - 未完成原因：尚未建立遠端儲存庫，也尚未在Render.com實際部署；本項不得因T0-5的模擬驗證而勾選。
 

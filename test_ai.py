@@ -252,7 +252,7 @@ class RenderAccountGuard(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             db = Path(temp) / "render.sqlite3"
             env = dict(os.environ)
-            for name in ("POC_ACCOUNTS_JSON", "POC_ACCOUNTS", "POC_DB", "RENDER", "AIKEY", "POC_AI",
+            for name in ("POC_ACCOUNTS", "POC_DB", "RENDER", "AIKEY", "POC_AI",
                          "POC_MAIL", "POC_MAIL_PASS"):
                 env.pop(name, None)
             env.update(POC_DB=str(db), POC_ACCOUNTS=str(Path(temp) / "missing-accounts.txt"),
@@ -262,7 +262,7 @@ class RenderAccountGuard(unittest.TestCase):
                                     capture_output=True, text=True, encoding="utf-8",
                                     env=env, timeout=30)
             self.assertNotEqual(0, result.returncode)
-            self.assertIn("POC_ACCOUNTS_JSON", result.stderr)
+            self.assertIn("accounts.local.txt", result.stderr)
             self.assertNotIn("本機示範登入", result.stdout)
             self.assertFalse(db.exists())
 
