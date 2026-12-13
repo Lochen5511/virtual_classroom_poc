@@ -8,6 +8,8 @@ RUN pip install --no-cache-dir -r requirements.txt 2>/dev/null || true
 
 COPY . .
 
+EXPOSE 8000
+
 ENV PYTHONUNBUFFERED=1
 
 CMD ["python", "server.py"]
